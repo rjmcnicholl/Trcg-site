@@ -159,4 +159,28 @@
     if (/^TRCG-/.test(h) && grid) { var c = d.getElementById(h); if (c) { c.scrollIntoView({ block: "center" }); open(h); } }
   }
   fromHash(); w.addEventListener("hashchange", fromHash);
+
+  /* Matching tiles: "Sole peeking" (Dec 13, 2026). One small decorative Sole per product tile (shop, home, Local Pickup).
+     Desktop: CSS hover / keyboard focus. Touch: Sole pops up briefly (about 1s) on pointerdown; the tap itself is untouched,
+     so ONE tap still opens the quick view as before (R.J., Dec 13, 2026). */
+  var peekTiles = $$(".card .c-img");
+  if (peekTiles.length) {
+    var peekReduce = w.matchMedia("(prefers-reduced-motion: reduce)");
+    peekTiles.forEach(function (t) {
+      if (t.querySelector(".sole-peek")) return;
+      var sp = d.createElement("span"); sp.className = "sole-peek"; sp.setAttribute("aria-hidden", "true");
+      var im = d.createElement("img"); im.src = "/img/sole-peek.webp"; im.alt = ""; im.loading = "lazy"; im.decoding = "async";
+      im.width = 300; im.height = 206; sp.appendChild(im); t.appendChild(sp);
+    });
+    var peeked = null, peekTimer = 0;
+    function unpeek() { if (peeked) peeked.classList.remove("is-peek"); peeked = null; clearTimeout(peekTimer); }
+    d.addEventListener("pointerdown", function (e) {
+      if (e.pointerType === "mouse" || peekReduce.matches) return;
+      var b = e.target.closest(".card .c-img");
+      if (!b) return;
+      unpeek(); peeked = b.closest(".card"); peeked.classList.add("is-peek");
+      peekTimer = setTimeout(unpeek, 1100);
+    }, { passive: true });
+  }
+
 })();
