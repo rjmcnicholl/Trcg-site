@@ -44,3 +44,15 @@
  .sc-root.sc-open .sc-panel{position:fixed;left:6px;right:6px;bottom:max(6px,env(safe-area-inset-bottom));width:auto;height:min(78dvh,640px)}
 }
 @media (prefers-reduced-motion:reduce){.sc-bubble{transition:none}}
+
+/* ---- "Message the shop" button inside Sole, opens tawk.to live chat ---- */
+.sc-shop{display:flex;flex-direction:column;align-items:flex-start;gap:.1rem;margin:.45rem .6rem 0;padding:.5rem .8rem;border:2px solid var(--ink);border-radius:14px;background:var(--ink);color:var(--cream);cursor:pointer;text-align:left;font:inherit;box-shadow:3px 3px 0 var(--volt)}
+.sc-shop b{font:700 .95rem/1.2 var(--body)}
+.sc-shop span{font-size:.78rem;color:#cfe0e3}
+.sc-shop:hover{background:var(--teal)}
+.sc-root.sc-tawk{display:none!important}
+/* tawk.to launcher, greeting preview and bubble stay hidden unless a chat is ongoing (Sole is the only floating chat button).
+   The open chat window (#max-widget) is never hidden. */
+html:not(.trcg-tawk-on) #min-widget,html:not(.trcg-tawk-on) #chat-bubble,html:not(.trcg-tawk-on) #message-preview{display:none!important}
+html.trcg-tawk-on #message-preview{display:none!important}
+.sc-root.sc-tawk-live{display:none!important}

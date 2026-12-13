@@ -117,6 +117,80 @@
   }
   function money(p) { return (p === null || p === undefined) ? "Ask us" : "$" + (p % 1 ? p.toFixed(2) : p); }
 
+  /* ---------- tawk.to live chat ("Message the shop") ----------
+     Loaded lazily (after window load, in idle time, or right away when the visitor taps "Message the shop").
+     tawk.to's own launcher (and its greeting preview) stay hidden unless a chat is ongoing, so the Sole bubble is the
+     only floating chat button. Once a chat is ongoing and tawk is minimized, tawk's launcher shows and Sole steps aside.
+     Note: tawk fires onChatHidden whenever hideWidget() runs and onUnreadCountChanged for greeting previews,
+     so "chat ongoing" comes from isChatOngoing() / isVisitorEngaged() / onChatStarted, not from those events. */
+  var TAWK_SRC = "https://embed.tawk.to/6b1ef766840b5c4409e5906a/1k9ofcqla";
+  var tw = { loading: false, loaded: false, started: false, wantOpen: false, syncing: false };
+  function twCall(fn) { try { var T = w.Tawk_API; if (T && typeof T[fn] === "function") return T[fn](); } catch (e) {} }
+  function twBool(fn) { var v = twCall(fn); return v === true; }
+  function twSync() {
+    if (tw.syncing) return; tw.syncing = true;
+    try {
+      var ongoing = tw.started;
+      if (tw.loaded && (twBool("isChatOngoing") || twBool("isVisitorEngaged"))) ongoing = true;
+      if (!ongoing) tw.started = false; else tw.started = true;
+      var max = tw.loaded ? twBool("isChatMaximized") : tw.wantOpen;
+      var launcher = ongoing && !max;           /* tawk's own bubble is the way back into an ongoing chat */
+      if (root) {
+        root.classList.toggle("sc-tawk", !!max);
+        root.classList.toggle("sc-tawk-live", launcher);
+      }
+      d.documentElement.classList.toggle("trcg-tawk-on", launcher);
+      if (tw.loaded) {
+        if (ongoing || max) { if (twBool("isChatHidden")) twCall("showWidget"); }
+        else if (!twBool("isChatHidden")) twCall("hideWidget");
+      }
+    } finally { tw.syncing = false; }
+  }
+  function twOpen() {
+    tw.wantOpen = false;
+    close(true);
+    if (twBool("isChatHidden")) twCall("showWidget");
+    twCall("maximize");
+    twSync();
+  }
+  function twUnavailable() {
+    tw.wantOpen = false; twSync(); open();
+    var p = el("p"); p.append("Sorry, live chat isn't available right now. Email us at ", link("mailto:" + EMAIL, EMAIL), " and we'll get back to you.");
+    botSay([p]);
+  }
+  function twLoad() {
+    if (tw.loading) return; tw.loading = true;
+    var T = w.Tawk_API = w.Tawk_API || {}; w.Tawk_LoadStart = new Date();
+    T.onLoad = function () {
+      tw.loaded = true;
+      if (tw.wantOpen) twOpen(); else twSync();
+      /* catch anything tawk renders a moment later (greeting preview, restored session) */
+      setTimeout(twSync, 800); setTimeout(twSync, 3000);
+    };
+    T.onChatMaximized = function () { twSync(); };
+    T.onChatMinimized = function () { twSync(); };
+    T.onChatHidden = function () { twSync(); };
+    T.onChatStarted = function () { tw.started = true; twSync(); };
+    T.onChatMessageVisitor = function () { tw.started = true; twSync(); };
+    T.onChatMessageAgent = function () { if (twBool("isChatOngoing") || twBool("isVisitorEngaged")) { tw.started = true; } twSync(); };
+    T.onUnreadCountChanged = function () { twSync(); };
+    T.onChatEnded = function () { tw.started = false; twSync(); };
+    var s1 = d.createElement("script"), s0 = d.getElementsByTagName("script")[0];
+    s1.async = true; s1.src = TAWK_SRC; s1.charset = "UTF-8"; s1.setAttribute("crossorigin", "*");
+    s1.onerror = function () { if (tw.wantOpen) twUnavailable(); };
+    if (s0 && s0.parentNode) s0.parentNode.insertBefore(s1, s0); else d.head.appendChild(s1);
+  }
+  function twSchedule() {
+    var go = function () { if (w.requestIdleCallback) w.requestIdleCallback(twLoad, { timeout: 5000 }); else setTimeout(twLoad, 1500); };
+    if (d.readyState === "complete") go(); else w.addEventListener("load", go);
+  }
+  function messageShop() {
+    tw.wantOpen = true;
+    close(true);
+    if (tw.loaded) twOpen(); else twLoad();
+    setTimeout(function () { if (tw.wantOpen && !tw.loaded) twUnavailable(); }, 12000);
+  }
+
   /* ---------- UI ---------- */
   var root, panel, log, input, launcher, opened = false, greeted = false;
   function buildUI() {
@@ -139,12 +213,14 @@
      ["bundles", "Bundles"], ["pickup", "Local pickup"], ["drops", "New drops"], ["socials", "Socials"], ["contact", "Contact"]].forEach(function (c) {
       var b = el("button", "sc-chip", c[1]); b.type = "button"; b.dataset.faq = c[0]; chips.appendChild(b);
     });
+    var shop = el("button", "sc-shop"); shop.type = "button";
+    shop.append(el("b", "", "Message the shop"), el("span", "", "A real person replies, usually within minutes."));
     var form = el("form", "sc-form");
     input = el("input"); input.type = "text"; input.placeholder = "Ask Sole or type \"jordan 4\"\u2026"; input.autocomplete = "off"; input.maxLength = 120;
     input.setAttribute("aria-label", "Type a question or a shoe to find");
     var send = el("button", "sc-send", "Send"); send.type = "submit";
     form.append(input, send);
-    panel.append(hd, log, chips, form);
+    panel.append(hd, log, chips, shop, form);
     root.append(panel, launcher);
     d.body.appendChild(root);
 
@@ -155,6 +231,7 @@
       if (b.dataset.find) { userSay("Find a pair"); botSay(["Tell me a brand, model or size, like \"jordan 4\", \"dunk\" or \"size 10\", and I'll show you what's in stock."]); input.focus({ preventScroll: true }); return; }
       userSay(b.textContent); answerFaq(b.dataset.faq);
     });
+    shop.addEventListener("click", messageShop);
     form.addEventListener("submit", function (e) { e.preventDefault(); var v = input.value.trim(); if (!v) return; input.value = ""; userSay(v); handle(v); });
     d.addEventListener("keydown", function (e) { if (e.key === "Escape" && opened) close(); });
     if (w.visualViewport) { w.visualViewport.addEventListener("resize", fitViewport); w.visualViewport.addEventListener("scroll", fitViewport); }
@@ -244,10 +321,11 @@
   }
   function init() {
     buildUI();
+    twSchedule();
     /* hide the bubble while the quick view is open so it never covers its marketplace buttons */
     if (w.MutationObserver) new MutationObserver(function () { root.classList.toggle("sc-qv", !!d.querySelector("dialog[open]")); })
       .observe(d.body, { subtree: true, attributes: true, attributeFilter: ["open"], childList: true });
   }
   if (d.readyState === "loading") d.addEventListener("DOMContentLoaded", init); else init();
-  w.SoleChat = { search: function (q) { return loadItems().then(function () { return search(q).map(function (i) { return i.sku; }); }); } };
+  w.SoleChat = { messageShop: messageShop, search: function (q) { return loadItems().then(function () { return search(q).map(function (i) { return i.sku; }); }); } };
 })();
