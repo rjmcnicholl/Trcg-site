@@ -209,6 +209,7 @@
     log = el("div", "sc-log"); log.setAttribute("role", "log"); log.setAttribute("aria-live", "polite");
     var chips = el("div", "sc-chips"); chips.setAttribute("aria-label", "Quick questions");
     var f = el("button", "sc-chip sc-chip-find", "Find a pair"); f.type = "button"; f.dataset.find = "1"; chips.appendChild(f);
+    var fsz = el("button", "sc-chip sc-chip-size", "Find my size"); fsz.type = "button"; fsz.dataset.findsize = "1"; chips.appendChild(fsz);
     [["sizing", "Sizing"], ["condition", "Condition"], ["shipping", "Shipping & returns"], ["offers", "Offers"], ["where", "Where to buy"],
      ["bundles", "Bundles"], ["pickup", "Local pickup"], ["drops", "New drops"], ["socials", "Socials"], ["contact", "Contact"]].forEach(function (c) {
       var b = el("button", "sc-chip", c[1]); b.type = "button"; b.dataset.faq = c[0]; chips.appendChild(b);
@@ -226,8 +227,39 @@
 
     launcher.addEventListener("click", function () { opened ? close() : open(); });
     x.addEventListener("click", function () { close(); });
+    function sizeSlug(s) {
+      return String(s || "").toLowerCase().replace(/['’]/g, "").replace(/^size\s+/i, "").replace(/[^a-z0-9.]+/g, "-").replace(/^-|-$/g, "");
+    }
+    function sizeOrder(lbl) {
+      var m = String(lbl || "").match(/([0-9]+(?:\.[0-9]+)?)/);
+      var g = /^Men/i.test(lbl) ? 0 : /^Women/i.test(lbl) ? 1 : 2;
+      return [g, m ? parseFloat(m[1]) : 999, lbl];
+    }
+    function showSizePicker() {
+      userSay("Find my size");
+      loadItems().then(function (list) {
+        var counts = {};
+        (list || []).forEach(function (it) {
+          if (it.cat === "sneakers" && it.s) counts[it.s] = (counts[it.s] || 0) + 1;
+        });
+        var sizes = Object.keys(counts).sort(function (a, b) {
+          var ka = sizeOrder(a), kb = sizeOrder(b);
+          return (ka[0] - kb[0]) || (ka[1] - kb[1]) || ka[2].localeCompare(kb[2]);
+        });
+        if (!sizes.length) { botSay(["Tap Sneakers in the menu to filter by size!"]); return; }
+        var b = botSay(["Pick your sneaker size and I'll pull up every live pair we have right now:"]);
+        var wrap = el("div", "sc-sizes");
+        sizes.forEach(function (sz) {
+          var btn = el("button", "sc-sz-btn", sz + " (" + counts[sz] + ")");
+          btn.type = "button"; btn.dataset.picksize = sz;
+          wrap.appendChild(btn);
+        });
+        b.appendChild(wrap);
+      });
+    }
     chips.addEventListener("click", function (e) {
       var b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.findsize) { showSizePicker(); return; }
       if (b.dataset.find) { userSay("Find a pair"); botSay(["Tell me a brand, model or size, like \"jordan 4\", \"dunk\" or \"size 10\", and I'll show you what's in stock."]); input.focus({ preventScroll: true }); return; }
       userSay(b.textContent); answerFaq(b.dataset.faq);
     });
@@ -236,6 +268,27 @@
     d.addEventListener("keydown", function (e) { if (e.key === "Escape" && opened) close(); });
     if (w.visualViewport) { w.visualViewport.addEventListener("resize", fitViewport); w.visualViewport.addEventListener("scroll", fitViewport); }
     log.addEventListener("click", function (e) {
+      var sb = e.target.closest("[data-picksize]");
+      if (sb) {
+        var sz = sb.dataset.picksize;
+        userSay(sz);
+        loadItems().then(function (list) {
+          var matches = (list || []).filter(function (it) { return it.cat === "sneakers" && it.s === sz; });
+          if (matches.length) {
+            showResults(matches);
+            var url = "/shop/sneakers/?size=" + encodeURIComponent(sizeSlug(sz));
+            var p = el("p", "sc-sz-go");
+            var a = el("a", "sc-sz-link", "Shop all " + matches.length + " " + sz + " kicks →");
+            a.href = url;
+            p.appendChild(a);
+            var last = log.lastElementChild && log.lastElementChild.querySelector(".sc-b");
+            if (last) last.appendChild(p);
+          } else {
+            botSay(["No pairs left in " + sz + " right now—check back soon or join VIP Drop Alerts on the homepage!"]);
+          }
+        });
+        return;
+      }
       var b = e.target.closest("[data-qv]"); if (!b) return;
       var sku = b.dataset.qv, it = null;
       (items || []).forEach(function (y) { if (y.sku === sku) it = y; }); if (!it) return;

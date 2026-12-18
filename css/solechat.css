@@ -56,3 +56,12 @@
 html:not(.trcg-tawk-on) #min-widget,html:not(.trcg-tawk-on) #chat-bubble,html:not(.trcg-tawk-on) #message-preview{display:none!important}
 html.trcg-tawk-on #message-preview{display:none!important}
 .sc-root.sc-tawk-live{display:none!important}
+
+.sc-chip-size{background:var(--teal);color:#fff}
+.sc-chip-size:hover{background:var(--volt);color:var(--ink)}
+.sc-sizes{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.5rem}
+.sc-sz-btn{border:2px solid var(--ink);background:var(--cream);color:var(--ink);border-radius:999px;padding:.3rem .62rem;font:600 .78rem/1.1 var(--body);cursor:pointer}
+.sc-sz-btn:hover{background:var(--volt)}
+.sc-sz-go{margin-top:.5rem!important}
+.sc-sz-link{display:inline-block;background:var(--volt);color:var(--ink);border:2px solid var(--ink);border-radius:999px;padding:.38rem .75rem;font:700 .8rem/1 var(--body);text-decoration:none}
+.sc-sz-link:hover{background:var(--ink);color:var(--volt)}

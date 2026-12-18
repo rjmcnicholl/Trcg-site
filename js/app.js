@@ -60,12 +60,46 @@
     b.replaceChildren(f); b.removeAttribute("data-yt"); b.style.cursor = "default";
   });
 
-  /* shop: filter + sort (client side) */
+  /* helper: slugify a size label like "Men's 11" -> "mens-11" */
+  function sizeSlug(s) {
+    return String(s || "").toLowerCase().replace(/['’]/g, "").replace(/^size\s+/i, "").replace(/[^a-z0-9.]+/g, "-").replace(/^-|-$/g, "");
+  }
+  function matchSizeOption(sel, raw) {
+    if (!sel || !raw) return "";
+    var want = String(raw).trim(), wantSlug = sizeSlug(want);
+    var opts = Array.prototype.slice.call(sel.options).map(function (o) { return o.value; }).filter(Boolean);
+    var exact = opts.find(function (v) { return v.toLowerCase() === want.toLowerCase() || sizeSlug(v) === wantSlug; });
+    if (exact) return exact;
+    if (/^[0-9]+(\.[0-9]+)?$/.test(wantSlug)) {
+      var mens = opts.find(function (v) { return sizeSlug(v) === "mens-" + wantSlug; });
+      if (mens) return mens;
+      var anyNum = opts.find(function (v) { return sizeSlug(v).endsWith("-" + wantSlug) || sizeSlug(v) === wantSlug; });
+      if (anyNum) return anyNum;
+    }
+    return "";
+  }
+
+  /* shop: filter + sort + shareable size links (client side) */
   var grid = $("#grid");
   if (grid) {
-    var cards = $$(".card", grid), q = $("#f-q"), fs = $("#f-size"), fb = $("#f-brand"), so = $("#f-sort"), cnt = $("#count"), empty = $("#empty");
+    var cards = $$(".card", grid), q = $("#f-q"), fs = $("#f-size"), fb = $("#f-brand"), so = $("#f-sort"), cnt = $("#count"), empty = $("#empty"), copyBtn = $("#f-copylink");
     var orig = cards.slice();
-    function apply() {
+    function syncUrl() {
+      if (!w.URLSearchParams || !history.replaceState) return;
+      var params = new URLSearchParams();
+      if (fs && fs.value) params.set("size", sizeSlug(fs.value));
+      if (fb && fb.value) params.set("brand", fb.value);
+      if (q && q.value.trim()) params.set("q", q.value.trim());
+      if (so && so.value && so.value !== "new") params.set("sort", so.value);
+      var qs = params.toString();
+      var next = location.pathname + (qs ? "?" + qs : "") + (location.hash || "");
+      if (next !== location.pathname + location.search + location.hash) history.replaceState(null, "", next);
+      if (copyBtn) {
+        copyBtn.textContent = (fs && fs.value) ? ("Copy " + fs.value + " link") : "Copy size link";
+        copyBtn.classList.toggle("copy-link-on", !!(fs && fs.value));
+      }
+    }
+    function apply(skipUrl) {
       var term = (q.value || "").trim().toLowerCase(), s = fs ? fs.value : "", b = fb ? fb.value : "", shown = 0;
       var list = orig.slice();
       var m = so.value;
@@ -84,9 +118,106 @@
         c.hidden = !ok; if (ok) shown++; grid.appendChild(c);
       });
       cnt.textContent = shown; empty.hidden = shown !== 0;
+      if (!skipUrl) syncUrl();
     }
-    ["input", "change"].forEach(function (ev) { $("#tools").addEventListener(ev, apply); });
-    $("#tools").addEventListener("reset", function () { setTimeout(apply, 0); });
+    /* hydrate filters from URL params on load (e.g. ?size=mens-11) */
+    if (w.URLSearchParams && location.search) {
+      var initP = new URLSearchParams(location.search);
+      var pSize = initP.get("size"), pBrand = initP.get("brand"), pQ = initP.get("q"), pSort = initP.get("sort");
+      if (fs && pSize) { var matched = matchSizeOption(fs, pSize); if (matched) fs.value = matched; }
+      if (fb && pBrand) {
+        var bOpt = Array.prototype.slice.call(fb.options).find(function (o) { return o.value.toLowerCase() === pBrand.toLowerCase(); });
+        if (bOpt) fb.value = bOpt.value;
+      }
+      if (q && pQ) q.value = pQ;
+      if (so && (pSort === "lo" || pSort === "hi" || pSort === "new")) so.value = pSort;
+      apply(true);
+      syncUrl();
+    }
+    ["input", "change"].forEach(function (ev) { $("#tools").addEventListener(ev, function () { apply(false); }); });
+    $("#tools").addEventListener("reset", function () { setTimeout(function () { apply(false); }, 0); });
+    if (copyBtn) {
+      copyBtn.addEventListener("click", function () {
+        var shareUrl = location.origin + location.pathname + location.search;
+        var done = function () {
+          var prev = copyBtn.textContent;
+          copyBtn.textContent = "Link copied!";
+          setTimeout(function () { copyBtn.textContent = (fs && fs.value) ? ("Copy " + fs.value + " link") : "Copy size link"; }, 1800);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(shareUrl).then(done).catch(function () { prompt("Copy this size link:", shareUrl); });
+        } else {
+          var ta = d.createElement("textarea"); ta.value = shareUrl; ta.style.position = "fixed"; ta.style.opacity = "0";
+          d.body.appendChild(ta); ta.select(); try { d.execCommand("copy"); done(); } catch (e) { prompt("Copy this size link:", shareUrl); }
+          ta.remove();
+        }
+      });
+    }
+  }
+
+  /* free privacy-friendly outbound click tracking (fires GoatCounter event when active) */
+  function trackEvent(path, title) {
+    try {
+      if (w.goatcounter && typeof w.goatcounter.count === "function") {
+        w.goatcounter.count({ path: path, title: title || path, event: true });
+      }
+      var k = "trcg_clicks";
+      var log = JSON.parse(localStorage.getItem(k) || "{}");
+      log[path] = (log[path] || 0) + 1;
+      localStorage.setItem(k, JSON.stringify(log));
+    } catch (e) {}
+  }
+  d.addEventListener("click", function (e) {
+    var a = e.target.closest("a[data-track-out], #qv .qv-cta a");
+    if (!a) return;
+    var mk = a.dataset.trackOut || (a.textContent || "marketplace").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    var sku = a.dataset.trackSku || (location.hash ? location.hash.slice(1) : "item");
+    trackEvent("outbound/" + mk + "/" + sku, "Outbound " + mk + " " + sku);
+  });
+
+  /* VIP Drop Alerts signup (works via configured free endpoint OR mailto + one-click copy fallback) */
+  var vipForm = $("#vip-form");
+  if (vipForm) {
+    var vEmail = $("#vip-email"), vSize = $("#vip-size"), vStatus = $("#vip-status"), vBtn = $("#vip-submit");
+    vipForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var em = (vEmail.value || "").trim(), sz = vSize ? vSize.value : "";
+      if (!em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
+        vStatus.hidden = false; vStatus.className = "vip-status vip-err";
+        vStatus.textContent = "Enter a valid email address so we know where to send drop alerts.";
+        vEmail.focus(); return;
+      }
+      var ep = (vipForm.dataset.endpoint || "").trim();
+      var fallback = (vipForm.dataset.email || "Support@trcgcollective.com").trim();
+      trackEvent("vip-signup/" + (sz ? sizeSlug(sz) : "any"), "VIP Drop Signup");
+      if (ep) {
+        vBtn.disabled = true; vBtn.textContent = "Joining...";
+        fetch(ep, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" }, body: JSON.stringify({ email: em, size: sz || "Any size", source: "trcgcollective.com" }) })
+          .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r; })
+          .then(function () {
+            vStatus.hidden = false; vStatus.className = "vip-status vip-ok";
+            vStatus.textContent = "You're on the VIP list" + (sz ? " for " + sz + " drops" : "") + "! Watch your inbox for fresh heat.";
+            vipForm.reset();
+          })
+          .catch(function () {
+            vStatus.hidden = false; vStatus.className = "vip-status vip-err";
+            vStatus.innerHTML = 'Couldn\'t reach the signup server right now. Email <a href="mailto:' + fallback + '">' + fallback + '</a> with your size and we\'ll add you right away.';
+          })
+          .finally(function () { vBtn.disabled = false; vBtn.textContent = "Join VIP Drops →"; });
+      } else {
+        var subj = "VIP Drop Alerts Signup" + (sz ? " (" + sz + ")" : "");
+        var body = "Hey TRCG Collective!\n\nAdd me to VIP Drop Alerts:\nEmail: " + em + "\nPreferred shoe size: " + (sz || "Any size") + "\n";
+        var mailUrl = "mailto:" + fallback + "?subject=" + encodeURIComponent(subj) + "&body=" + encodeURIComponent(body);
+        vStatus.hidden = false; vStatus.className = "vip-status vip-ok";
+        vStatus.innerHTML = 'Opening your email app to confirm <b>' + em.replace(/</g, "&lt;") + '</b>' + (sz ? ' (' + sz.replace(/</g, "&lt;") + ')' : '') + '. Didn\'t open? <a href="' + mailUrl + '">Tap here to send</a> or <button type="button" class="vip-copy" id="vip-copy-btn">copy signup details</button> and send to <b>' + fallback + '</b>.';
+        var cbtn = $("#vip-copy-btn");
+        if (cbtn) cbtn.addEventListener("click", function () {
+          var txt = "To: " + fallback + "\nSubject: " + subj + "\n\n" + body;
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { cbtn.textContent = "Copied!"; });
+        });
+        try { w.location.href = mailUrl; } catch (err) {}
+      }
+    });
   }
 
   /* marketplace logos for quick-view buttons (simple brand-coloured marks; buttons show name + logo only, no price) */
