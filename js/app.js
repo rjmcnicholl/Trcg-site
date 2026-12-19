@@ -226,6 +226,8 @@
     poshmark: '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="12" fill="#7f0353"/><path d="M12 4.5c-3 0-5 2-5 4.8V19h3.2v-3.2h1.8c3 0 4.9-2.1 4.9-5.4S15 4.5 12 4.5zm.1 8.2h-1.9V9.4c0-1.1.7-1.9 1.9-1.9s1.8.8 1.8 2.5-.7 2.7-1.8 2.7z" fill="#fff"/></svg>',
     depop: '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="12" fill="#ff2300"/><path d="M7 5.5h3.1v5.1c.6-.8 1.5-1.3 2.7-1.3 2.6 0 4.3 2 4.3 4.9s-1.7 4.9-4.3 4.9c-1.2 0-2.2-.5-2.8-1.4V19H7V5.5zm5 11c1.2 0 2-1 2-2.3s-.8-2.3-2-2.3-2 1-2 2.3.8 2.3 2 2.3z" fill="#fff"/></svg>',
     whatnot: '<svg viewBox="0 0 24 24" width="22" height="22"><rect width="24" height="24" rx="7" fill="#ffe600"/><path d="M4 7h2.6l1.4 6.4L9.6 7h2.3l1.6 6.4L14.9 7h2.6l-2.6 10h-2.6L10.7 11l-1.6 6H6.5L4 7zm14.2 7.4H21V17h-2.8v-2.6z" fill="#111"/></svg>',
+    facebook: '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="12" fill="#1877f2"/><path d="M13.4 19v-6.2h2.1l.3-2.4h-2.4V8.9c0-.7.2-1.2 1.2-1.2h1.3V5.6c-.2 0-1-.1-1.9-.1-1.9 0-3.2 1.2-3.2 3.3v1.6H8.7v2.4h2.1V19h2.6z" fill="#fff"/></svg>',
+    offerup: '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="12" fill="#00ab80"/><path d="M12 5.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm0 2.6a3.9 3.9 0 1 1 0 7.8 3.9 3.9 0 0 1 0-7.8z" fill="#fff"/></svg>',
     mercari: '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="12" fill="#5e6df2"/><path d="M5.5 17V7h2.6l3.9 5 3.9-5h2.6v10h-2.6v-5.6L12 16l-3.9-4.6V17H5.5z" fill="#fff"/></svg>'
   };
 
