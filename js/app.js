@@ -228,6 +228,7 @@
     whatnot: '<svg viewBox="0 0 24 24" width="22" height="22"><rect width="24" height="24" rx="7" fill="#ffe600"/><path d="M4 7h2.6l1.4 6.4L9.6 7h2.3l1.6 6.4L14.9 7h2.6l-2.6 10h-2.6L10.7 11l-1.6 6H6.5L4 7zm14.2 7.4H21V17h-2.8v-2.6z" fill="#111"/></svg>',
     facebook: '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="12" fill="#1877f2"/><path d="M13.4 19v-6.2h2.1l.3-2.4h-2.4V8.9c0-.7.2-1.2 1.2-1.2h1.3V5.6c-.2 0-1-.1-1.9-.1-1.9 0-3.2 1.2-3.2 3.3v1.6H8.7v2.4h2.1V19h2.6z" fill="#fff"/></svg>',
     offerup: '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="12" fill="#00ab80"/><path d="M12 5.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm0 2.6a3.9 3.9 0 1 1 0 7.8 3.9 3.9 0 0 1 0-7.8z" fill="#fff"/></svg>',
+    grailed: '<svg viewBox="0 0 24 24" width="22" height="22"><rect width="24" height="24" rx="5" fill="#111"/><path d="M15.6 8.6A4.6 4.6 0 1 0 16.6 12H12.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M16.2 5.2h2.4v2.4h-2.4z" fill="#e5484d"/></svg>',
     mercari: '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="12" fill="#5e6df2"/><path d="M5.5 17V7h2.6l3.9 5 3.9-5h2.6v10h-2.6v-5.6L12 16l-3.9-4.6V17H5.5z" fill="#fff"/></svg>'
   };
 
@@ -263,7 +264,7 @@
     var ch = $(".qv-chips", qv); ch.replaceChildren();
     [it.s, it.c, it.sh].forEach(function (t) { if (t) { var s = d.createElement("span"); s.className = "chip"; s.textContent = t; ch.appendChild(s); } });
     $(".qv-desc", qv).textContent = it.d || it.t || "";
-    var cta = $(".qv-cta", qv), list = (it.mk && it.mk.length) ? it.mk : [["", it.m, it.u]];
+    var cta = $(".qv-cta", qv), list = it.mk ? it.mk : [["", it.m, it.u]];  /* an empty mk list means no live listing: show no buttons */
     cta.replaceChildren();
     if (list.length > 1) {
       var lab = d.createElement("p"); lab.className = "qv-mk-l"; lab.textContent = "Shop this item on"; cta.appendChild(lab);
@@ -286,7 +287,11 @@
     if (data) return show(sku);
     fetch("/data/items.json").then(function (r) { return r.json(); }).then(function (j) { data = j; show(sku); }).catch(function () {});
   }
-  d.addEventListener("click", function (e) { var b = e.target.closest("[data-qv]"); if (b) open(b.dataset.qv, b); });
+  d.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-qv]"); if (!b) return;
+    if (b.tagName === "A") { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; e.preventDefault(); }  /* card Shop button opens quick view (all marketplaces) */
+    open(b.dataset.qv, b);
+  });
   function fromHash() {
     var h = decodeURIComponent(location.hash.slice(1));
     if (/^TRCG-/.test(h) && grid) { var c = d.getElementById(h); if (c) { c.scrollIntoView({ block: "center" }); open(h); } }
