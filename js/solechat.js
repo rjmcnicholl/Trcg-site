@@ -33,13 +33,22 @@
     pickup: { a: function () {
       var p = el("p"); p.append("A few items are local pickup only, in Mahomet, IL: two canvas art sets and some furniture. You buy or message us through the Facebook Marketplace or OfferUp listing. See them in ", link("/local-pickup/", "Local Pickup, Mahomet IL"), ".");
       return [p]; } },
+    kids: { a: function () {
+      var p = el("p"); p.append("Toddler, preschool and grade-school shoes live in ", link("/kids/", "Kids"), ", separate from adult pairs.");
+      return [p]; } },
+    clearance: { a: function () {
+      var p = el("p"); p.append("Blowfish pairs and other markdowns live in ", link("/clearance/", "Clearance"), ". Same real photos, same marketplace checkout.");
+      return [p]; } },
     cats: { a: function () {
-      var ks = Object.keys(CATS), p = el("p"); p.append("Sneakers first, plus trading cards, hats, streetwear, collectibles and hype rugs. Browse ");
-      ks.forEach(function (k, i) { if (i) p.append(i === ks.length - 1 ? " and " : ", "); p.append(link("/shop/" + k + "/", CATS[k])); });
-      p.append("."); return [p]; } }
+      var ks = Object.keys(CATS), p = el("p"); p.append("Sneakers first, plus kids' shoes, trading cards, hats, streetwear, collectibles and hype rugs. Browse ");
+      p.append(link("/shop/sneakers/", "Sneakers"), ", ", link("/kids/", "Kids"));
+      ks.forEach(function (k) { if (k !== "sneakers") { p.append(", "); p.append(link("/shop/" + k + "/", CATS[k])); } });
+      p.append(", and ", link("/clearance/", "Clearance"), "."); return [p]; } }
   };
   var RULES = [
     ["pickup", /\b(local pick ?-?ups?|pick ?-?up|pick it up|pickup only)\b/],
+    ["kids", /\b(kids section|kids'? shoes|children'?s (shoes|sneakers)|toddler shoes|youth shoes)\b/],
+    ["clearance", /\b(clearance|markdowns?)\b/],
     ["bundles", /\b(bundles?|bundling|multiple items|more than one|2 or more|two or more)\b/],
     ["offers", /\b(offers?|negotiate|best price|lower (the )?price|discount|make a deal)\b/],
     ["shipping", /\b(ship|ships|shipping|shipped|delivery|deliver|returns?|refunds?|exchanges?|tracking|arrive|return policy|policies)\b/],
@@ -116,6 +125,24 @@
     return res;
   }
   function money(p) { return (p === null || p === undefined) ? "Ask us" : "$" + (p % 1 ? p.toFixed(2) : p); }
+  function itemIsClearance(it) {
+    if (it && it.clearance === true) return true;
+    return /blowfish/i.test([it && it.sku, it && it.b, it && it.n, it && it.t].join(" "));
+  }
+  function itemIsKids(it) {
+    if (!it || (it.cat && it.cat !== "sneakers")) return false;
+    if (it.kids === true) return true;
+    var size = String(it.s || ""), blob = [it.n, it.t, it.s, it.b].join(" ").replace(/billionaire boys club/ig, " ");
+    return /(?:^|\s)(?:size\s+)?\d+(?:\.\d+)?\s*(?:C|Y|PS|TD|GS)\b/i.test(size)
+      || /\b(youth|kids?|toddler|preschool|grade[\s-]?school|infant|crib|little kids?|big kids?)\b/i.test(blob)
+      || /\b(GS|TD|PS)\b/.test(blob)
+      || /\b\d+(?:\.\d+)?\s*[CYcy]\b/.test(blob);
+  }
+  function itemPath(it) {
+    if (itemIsClearance(it)) return "/clearance/";
+    if (itemIsKids(it)) return "/kids/";
+    return "/shop/" + (it.cat || "sneakers") + "/";
+  }
 
   /* ---------- tawk.to live chat ("Message the shop") ----------
      Loaded lazily (after window load, in idle time, or right away when the visitor taps "Message the shop").
@@ -276,7 +303,8 @@
           var matches = (list || []).filter(function (it) { return it.cat === "sneakers" && it.s === sz; });
           if (matches.length) {
             showResults(matches);
-            var url = "/shop/sneakers/?size=" + encodeURIComponent(sizeSlug(sz));
+            var kidsSize = /(?:^|\s)(?:size\s+)?\d+(?:\.\d+)?\s*(?:C|Y|PS|TD|GS)\b/i.test(sz);
+            var url = (kidsSize ? "/kids/?size=" : "/shop/sneakers/?size=") + encodeURIComponent(sizeSlug(sz));
             var p = el("p", "sc-sz-go");
             var a = el("a", "sc-sz-link", "Shop all " + matches.length + " " + sz + " kicks →");
             a.href = url;
@@ -292,7 +320,7 @@
       var b = e.target.closest("[data-qv]"); if (!b) return;
       var sku = b.dataset.qv, it = null;
       (items || []).forEach(function (y) { if (y.sku === sku) it = y; }); if (!it) return;
-      var path = "/shop/" + it.cat + "/";
+      var path = itemPath(it);
       close(true);
       if (location.pathname === path && d.getElementById(sku)) {
         if (location.hash !== "#" + sku) location.hash = sku; else w.dispatchEvent(new HashChangeEvent("hashchange"));
@@ -348,11 +376,11 @@
     b.appendChild(ul);
     var p = el("p", "sc-small");
     p.textContent = "Tap one to open its quick view and marketplace buttons.";
-    if (list.length > 5 && list.every(function (x) { return x.cat === list[0].cat; })) { p.append(" Or see all in "); p.append(link("/shop/" + list[0].cat + "/", CATS[list[0].cat] || "the shop")); p.append("."); }
+    if (list.length > 5 && list.every(function (x) { return itemPath(x) === itemPath(list[0]); })) { p.append(" Or see all in "); p.append(link(itemPath(list[0]), itemIsClearance(list[0]) ? "Clearance" : itemIsKids(list[0]) ? "Kids" : (CATS[list[0].cat] || "the shop"))); p.append("."); }
     b.appendChild(p);
   }
   function shopLinks(b) {
-    var p = el("p"); p.append(link("/shop/sneakers/", "Shop sneakers"), " \u00b7 ", link("/shop/trading-cards/", "Cards"), " \u00b7 ", link("/shop/streetwear/", "Streetwear")); b.appendChild(p);
+    var p = el("p"); p.append(link("/shop/sneakers/", "Shop sneakers"), " \u00b7 ", link("/kids/", "Kids"), " \u00b7 ", link("/clearance/", "Clearance"), " \u00b7 ", link("/shop/trading-cards/", "Cards"), " \u00b7 ", link("/shop/streetwear/", "Streetwear")); b.appendChild(p);
   }
   function handle(q) {
     var n = norm(q), best = null, bestLen = 0;

@@ -79,10 +79,92 @@
     return "";
   }
 
+  /* Clearance + Kids routing. Blowfish / clearance:true leave the main grids;
+     kids sizes and titles (C, Y, PS, TD, GS, Youth, Toddler, etc.) land in /kids/. */
+  function pathName() { return (location.pathname || "/").replace(/index\.html$/, ""); }
+  function isClearancePage() { return /^\/clearance\/?$/.test(pathName()); }
+  function isKidsPage() { return /^\/kids\/?$/.test(pathName()); }
+  function blobHasBlowfish(s) { return String(s || "").toLowerCase().indexOf("blowfish") > -1; }
+  function isKidsSize(s) { return /(?:^|\s)(?:size\s+)?\d+(?:\.\d+)?\s*(?:C|Y|PS|TD|GS)\b/i.test(String(s || "")); }
+  function isKidsText(s) {
+    var t = String(s || "").replace(/billionaire boys club/ig, " ");
+    return /\b(youth|kids?|toddler|preschool|grade[\s-]?school|infant|crib|little kids?|big kids?)\b/i.test(t)
+      || /\b(GS|TD|PS)\b/.test(t)
+      || /\b\d+(?:\.\d+)?\s*[CYcy]\b/.test(t);
+  }
+  function itemIsClearance(it, sku) {
+    if (it && it.clearance === true) return true;
+    return blobHasBlowfish([sku, it && it.b, it && it.n, it && it.t].join(" "));
+  }
+  function itemIsKids(it) {
+    if (!it || it.cat && it.cat !== "sneakers") return false;
+    if (it.kids === true) return true;
+    return isKidsSize(it.s) || isKidsText([it.n, it.t, it.s, it.b].join(" "));
+  }
+  function cardBlob(c) {
+    return [c.dataset.sku, c.dataset.brand, c.dataset.size, c.dataset.q, (c.querySelector(".c-name") || {}).textContent].join(" ");
+  }
+  function cardIsClearance(c) { return c.dataset.clearance === "true" || blobHasBlowfish(cardBlob(c)); }
+  function cardIsKids(c) { return c.dataset.kids === "true" || isKidsSize(c.dataset.size) || isKidsText(cardBlob(c)); }
+  function sectionPath(it, sku) {
+    if (itemIsClearance(it, sku)) return "/clearance/";
+    if (itemIsKids(it)) return "/kids/";
+    return "/shop/" + ((it && it.cat) || "sneakers") + "/";
+  }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (ch) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#x27;" })[ch];
+    });
+  }
+  function money(p) { return (p === null || p === undefined || p === "") ? "Ask us" : "$" + (p % 1 ? Number(p).toFixed(2) : p); }
+  function stickerClass(k) { return "st-" + String(k || "").toLowerCase().replace(/\W+/g, ""); }
+  function makeCard(sku, it, flag) {
+    var art = d.createElement("article");
+    art.className = "card reveal in";
+    art.id = sku;
+    art.dataset.sku = sku;
+    art.dataset.price = (it.p === null || it.p === undefined) ? "" : Number(it.p).toFixed(2);
+    art.dataset.added = "0";
+    art.dataset.size = it.s || "";
+    art.dataset.brand = it.b || "";
+    art.dataset.q = [it.t, it.n, it.b, it.s].join(" ").toLowerCase();
+    if (flag) art.dataset[flag] = "true";
+    var img = (it.i && it.i[0] ? it.i[0].replace(/-1\.webp$/, "-s.webp") : "/img/p/" + sku + "-s.webp");
+    var title = it.n || it.t || sku;
+    var cond = [it.s, it.c].filter(Boolean).join(" · ");
+    var mk = (it.mk && it.mk[0]) || ["", it.m || "Shop", it.u || "#"];
+    art.innerHTML = '<button class="c-img" type="button" data-qv="' + esc(sku) + '" aria-label="Quick view: ' + esc(title) + '">'
+      + '<img src="' + esc(img) + '" alt="' + esc(it.t || title) + '" width="360" height="480" loading="lazy" decoding="async">'
+      + (it.k ? '<span class="sticker ' + stickerClass(it.k) + '" aria-hidden="true">' + esc(it.k) + "</span>" : (flag === "clearance" ? '<span class="sticker st-clearance" aria-hidden="true">Clearance</span>' : ""))
+      + '<span class="c-qv" aria-hidden="true">Quick view</span></button>'
+      + '<div class="c-body"><h3 class="c-name">' + esc(title) + "</h3>"
+      + (cond ? '<p class="c-meta">' + esc(cond) + "</p>" : "")
+      + '<div class="c-foot"><div><span class="c-price">' + esc(money(it.p)) + "</span></div>"
+      + '<a class="btn btn-sm" href="' + esc(mk[2] || it.u || "#") + '" target="_blank" rel="noopener" data-qv="' + esc(sku) + '" data-track-out="' + esc((mk[0] || "shop")) + '" data-track-sku="' + esc(sku) + '" aria-label="Shop: ' + esc(title) + '">Shop <span aria-hidden="true">→</span></a>'
+      + "</div></div>";
+    return art;
+  }
+  function ensureOption(sel, value) {
+    if (!sel || !value) return;
+    var has = Array.prototype.slice.call(sel.options).some(function (o) { return o.value === value; });
+    if (!has) { var o = d.createElement("option"); o.value = value; o.textContent = value; sel.appendChild(o); }
+  }
+
   /* shop: filter + sort + shareable size links (client side) */
   var grid = $("#grid");
   if (grid) {
     var cards = $$(".card", grid), q = $("#f-q"), fs = $("#f-size"), fb = $("#f-brand"), so = $("#f-sort"), cnt = $("#count"), empty = $("#empty"), copyBtn = $("#f-copylink");
+    if (!isClearancePage() && !isKidsPage()) {
+      cards.forEach(function (c) { if (cardIsClearance(c) || (location.pathname.indexOf("/shop/sneakers") === 0 && cardIsKids(c))) c.remove(); });
+      cards = $$(".card", grid);
+      if (cnt) cnt.textContent = cards.length;
+    } else if (isClearancePage()) {
+      cards.forEach(function (c) { if (!cardIsClearance(c)) c.remove(); });
+      cards = $$(".card", grid);
+    } else if (isKidsPage()) {
+      cards.forEach(function (c) { if (cardIsClearance(c) || !cardIsKids(c)) c.remove(); });
+      cards = $$(".card", grid);
+    }
     var orig = cards.slice();
     function syncUrl() {
       if (!w.URLSearchParams || !history.replaceState) return;
@@ -153,6 +235,30 @@
         }
       });
     }
+    fetch("/data/items.json").then(function (r) { return r.json(); }).then(function (j) {
+      data = data || j;
+      var changed = false;
+      if (isClearancePage() || isKidsPage()) {
+        Object.keys(j).forEach(function (sku) {
+          var it = j[sku], want = isClearancePage() ? itemIsClearance(it, sku) : (itemIsKids(it) && !itemIsClearance(it, sku));
+          if (!want || d.getElementById(sku)) return;
+          var card = makeCard(sku, it, isClearancePage() ? "clearance" : "kids");
+          grid.appendChild(card); orig.push(card); ensureOption(fs, it.s); ensureOption(fb, it.b); changed = true;
+        });
+      } else {
+        orig = orig.filter(function (c) {
+          var it = j[c.dataset.sku];
+          var drop = itemIsClearance(it, c.dataset.sku) || (location.pathname.indexOf("/shop/sneakers") === 0 && itemIsKids(it));
+          if (drop) { c.remove(); changed = true; return false; }
+          return true;
+        });
+      }
+      if (changed) {
+        if (q && so) apply(true);
+        else if (cnt) cnt.textContent = orig.length;
+        fromHash();
+      }
+    }).catch(function () {});
   }
 
   /* free privacy-friendly outbound click tracking (fires GoatCounter event when active) */
@@ -294,7 +400,17 @@
   });
   function fromHash() {
     var h = decodeURIComponent(location.hash.slice(1));
-    if (/^TRCG-/.test(h) && grid) { var c = d.getElementById(h); if (c) { c.scrollIntoView({ block: "center" }); open(h); } }
+    if (!/^TRCG-/.test(h)) return;
+    var c = d.getElementById(h);
+    if (c && grid) { c.scrollIntoView({ block: "center" }); open(h); return; }
+    function route(j) {
+      var it = j && j[h]; if (!it) return;
+      var dest = sectionPath(it, h);
+      if (dest.replace(/\/$/, "") !== pathName().replace(/\/$/, "")) location.replace(dest + "#" + h);
+      else if (grid) { var card = d.getElementById(h); if (card) { card.scrollIntoView({ block: "center" }); open(h); } }
+    }
+    if (data) route(data);
+    else fetch("/data/items.json").then(function (r) { return r.json(); }).then(function (j) { data = j; route(j); }).catch(function () {});
   }
   fromHash(); w.addEventListener("hashchange", fromHash);
 
